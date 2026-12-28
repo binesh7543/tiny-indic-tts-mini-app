@@ -23,7 +23,7 @@ import { api } from 'sdk';
 // ------------------------------------------------------------
 // Menu button se URL na mile tabhi yeh use hoga.
 // ============================================================
-const FALLBACK_URL = 'https://app8765436930.tgcloud.ai/acl';
+const FALLBACK_URL = 'https://app8986930556.tgcloud.ai/';
 
 
 // ============================================================
