@@ -27,6 +27,8 @@ import { envdbCommand } from './commands/envdb.js';
 import { acldbCommand } from './commands/acldb.js';
 import { topicCommand } from './commands/topic.js';
 import { storyCommand } from './commands/story.js';
+import { ttsCommand } from './commands/tts.js';
+
 
 // ============================================================
 // 2. COMMANDS  (command naam, lowercase  ->  kaunsa function)
@@ -38,6 +40,8 @@ const commands = {
   acldb: acldbCommand,
   topic_: topicCommand,
   story: storyCommand,
+    tts: ttsCommand,
+  
   
   // run: runCommand,
 };
