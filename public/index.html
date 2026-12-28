@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>होम पेज</title>
+    <!-- Font Awesome आइकन्स के लिए -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        .content {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+        /* नीचे दिया गया नेविगेशन बार */
+        .nav-bar {
+            display: flex;
+            justify-content: space-around;
+            background-color: #ffffff;
+            border-top: 1px solid #ddd;
+            padding: 10px 0;
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.1);
+        }
+        .nav-item {
+            text-decoration: none;
+            color: #555;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 14px;
+        }
+        .nav-item i {
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+        .nav-item.active {
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="content">
+        <h1>🏠 स्वागत है - होम पेज पर</h1>
+    </div>
+
+    <!-- बॉटम नेविगेशन बार -->
+    <div class="nav-bar">
+        <a href="index.html" class="nav-item active">
+            <i class="fa-solid fa-house"></i>
+            होम
+        </a>
+        <a href="settings.html" class="nav-item">
+            <i class="fa-solid fa-gear"></i>
+            सेटिंग्स
+        </a>
+    </div>
+
+</body>
+</html>

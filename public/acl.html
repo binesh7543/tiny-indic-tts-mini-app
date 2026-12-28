@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+  <style>
+    @layer base {
+      html, body { width: 100vw; margin: 0; padding: 0; }
+      body { overscroll-behavior: none; background-color: #0a141e; color: #d9e3f1; }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+      main>:first-child { margin-top: 0 !important; }
+      main>:last-child { margin-bottom: 0 !important; }
+    }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config={darkMode:"class",theme:{extend:{colors:{"surface-variant":"#2c3640","outline":"#8a919c","tertiary":"#89ceff","on-tertiary-fixed-variant":"#004c6e","primary-fixed":"#d1e4ff","on-tertiary-fixed":"#001e2f","background":"#0a141e","secondary-container":"#21496f","on-primary":"#003257","on-tertiary-container":"#002d43","on-secondary-fixed":"#001d35","surface-bright":"#303a45","surface-container-high":"#212b35","on-secondary-fixed-variant":"#21496f","tertiary-container":"#2599d6","surface-container-lowest":"#050f18","on-background":"#d9e3f1","on-error":"#690005","surface-dim":"#0a141e","primary-fixed-dim":"#9dcaff","on-primary-container":"#002b4c","error":"#ffb4ab","on-primary-fixed":"#001d35","surface-container-low":"#121c26","on-primary-fixed-variant":"#00497b","on-surface":"#d9e3f1","surface":"#0a141e","inverse-primary":"#0062a1","tertiary-fixed":"#c9e6ff","on-tertiary":"#00344d","surface-container":"#16202a","error-container":"#93000a","primary":"#9dcaff","inverse-on-surface":"#27313c","tertiary-fixed-dim":"#89ceff","secondary":"#a4caf6","on-secondary-container":"#93b8e4","surface-container-highest":"#2c3640","secondary-fixed-dim":"#a4caf6","primary-container":"#4195e1","inverse-surface":"#d9e3f1","secondary-fixed":"#d0e4ff","on-error-container":"#ffdad6","surface-tint":"#9dcaff","on-surface-variant":"#c0c7d3","outline-variant":"#404751","on-secondary":"#003257"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{"space-md":"0.75rem","space-sm":"0.5rem","margin-tablet":"1.5rem","gutter-tablet":"1rem","space-xs":"0.25rem","space-xl":"1.5rem",margin:"1rem","space-lg":"1rem",gutter:"0.75rem"},fontFamily:{"label-md":["Inter"],"label-lg":["Inter"],"body-lg":["Inter"],"label-sm":["Inter"],"body-md":["Inter"],"body-sm":["Inter"],"headline-lg":["Inter"],"headline-md":["Inter"],"code-sm":["JetBrains Mono"],"headline-sm":["Inter"]},fontSize:{"label-md":["12px",{lineHeight:"16px",letterSpacing:"0.02em",fontWeight:"600"}],"label-lg":["14px",{lineHeight:"18px",letterSpacing:"0.01em",fontWeight:"600"}],"body-lg":["16px",{lineHeight:"22px",letterSpacing:"0em",fontWeight:"400"}],"label-sm":["11px",{lineHeight:"14px",letterSpacing:"0.03em",fontWeight:"500"}],"body-md":["14px",{lineHeight:"19px",letterSpacing:"0em",fontWeight:"400"}],"body-sm":["13px",{lineHeight:"17px",letterSpacing:"0.01em",fontWeight:"400"}],"headline-lg":["24px",{lineHeight:"30px",letterSpacing:"-0.02em",fontWeight:"700"}],"headline-md":["20px",{lineHeight:"26px",letterSpacing:"-0.015em",fontWeight:"600"}],"code-sm":["12px",{lineHeight:"16px",letterSpacing:"0em",fontWeight:"400"}],"headline-sm":["17px",{lineHeight:"22px",letterSpacing:"-0.01em",fontWeight:"600"}]}}}};</script>
+  <style>body { min-height: 100dvh; }</style>
+</head>
+<body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen">
+  <main class="flex flex-col relative w-full px-margin pt-safe pt-4 pb-safe pb-8 bg-surface min-h-screen" id="app-main-container">
+    <div class="flex flex-col w-full gap-space-lg select-none">
+      
+      <!-- Toast Notification Feedback -->
+      <div class="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-space-sm px-space-md py-space-xs rounded-full bg-surface-bright text-on-surface shadow-xl opacity-0 pointer-events-none transition-all duration-300 transform -translate-y-2" id="toast-notify">
+        <span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+        <span class="font-label-md text-label-md" id="toast-message">ACL policy updated</span>
+      </div>
+
+      <!-- Header Row: ACL Title & Add Button -->
+      <div class="flex items-center justify-between mt-space-sm">
+        <h1 class="font-headline-lg text-[28px] leading-tight text-on-surface font-bold tracking-tight">ACL</h1>
+        <button aria-label="Add Chat Permission" class="flex-shrink-0 w-11 h-11 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-md active:scale-95 transition-transform hover:bg-tertiary-container" id="btn-add-acl">
+          <span class="material-symbols-outlined text-[24px]">add</span>
+        </button>
+      </div>
+      
+
+      <!-- Quick Info / Stat Bento Grid -->
+      <div class="grid grid-cols-3 gap-space-sm">
+        <div class="flex flex-col p-space-sm rounded-xl bg-surface-container shadow-sm">
+          <div class="flex items-center gap-1 text-outline">
+            <span class="material-symbols-outlined text-[15px]">forum</span>
+            <span class="font-label-sm text-label-sm truncate">Configured</span>
+          </div>
+          <span class="font-headline-sm text-headline-sm text-on-surface mt-1 font-semibold" id="stat-total-chats">0 Chats</span>
+          <span class="font-code-sm text-[10px] text-tertiary">Active Nodes</span>
+        </div>
+        <div class="flex flex-col p-space-sm rounded-xl bg-surface-container shadow-sm">
+          <div class="flex items-center gap-1 text-outline">
+            <span class="material-symbols-outlined text-[15px]">group</span>
+            <span class="font-label-sm text-label-sm truncate">Default</span>
+          </div>
+          <span class="font-headline-sm text-headline-sm text-secondary-fixed mt-1 font-semibold">Lvl 10</span>
+          <span class="font-code-sm text-[10px] text-outline">Base Member</span>
+        </div>
+        <div class="flex flex-col p-space-sm rounded-xl bg-surface-container shadow-sm">
+          <div class="flex items-center gap-1 text-outline">
+            <span class="material-symbols-outlined text-[15px]">security</span>
+            <span class="font-label-sm text-label-sm truncate">Ceiling</span>
+          </div>
+          <span class="font-headline-sm text-headline-sm text-primary mt-1 font-semibold">Lvl 100</span>
+          <span class="font-code-sm text-[10px] text-primary-fixed-dim">Unlimited</span>
+        </div>
+      </div>
+
+      <!-- ACL Management List Header & Table -->
+      <div class="flex flex-col gap-space-xs">
+        <div class="flex items-center justify-between px-space-xs">
+          <span class="font-label-sm text-label-sm tracking-wider uppercase text-outline">Enforced Chat Entities</span>
+          <span class="font-code-sm text-code-sm text-outline" id="list-count-badge">0 POLICIES</span>
+        </div>
+        <!-- Table Container -->
+        <div class="w-full rounded-2xl bg-surface-container overflow-hidden shadow-sm">
+          <div class="flex items-center px-space-md py-space-sm bg-surface-container-high text-outline font-label-sm text-label-sm">
+            <div class="flex-1 min-w-0">Chat ID / Namespace</div>
+            <div class="w-28 text-left">Access Level</div>
+            <div class="w-12 text-right">Action</div>
+          </div>
+          <!-- Dynamic Rows Stack -->
+          <div class="flex flex-col" id="acl-table-body">
+            <!-- Dynamically populated via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Centered Modal Overlay -->
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-space-md bg-black/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200" id="acl-modal">
+        <div class="w-full max-w-sm rounded-2xl bg-surface-container-high p-space-lg shadow-2xl flex flex-col gap-space-md transform scale-95 transition-transform duration-200" id="modal-card">
+          <div class="flex items-center justify-between">
+            <div class="flex flex-col">
+              <span class="font-headline-sm text-headline-sm text-on-surface font-semibold" id="modal-title">Edit Chat ACL</span>
+              <span class="font-body-sm text-[12px] text-outline">Configure dynamic execution level</span>
+            </div>
+            <button aria-label="Close dialog" class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-outline hover:text-on-surface transition-colors active:scale-95" id="modal-btn-close">
+              <span class="material-symbols-outlined text-[18px]">close</span>
+            </button>
+          </div>
+          
+          <div class="flex flex-col gap-space-md">
+            <!-- Chat ID Input Block -->
+            <div class="flex flex-col gap-1">
+              <label class="font-label-sm text-label-sm text-on-surface-variant flex items-center justify-between">
+                <span>Chat Identifier</span>
+                <span class="font-code-sm text-[10px] text-tertiary">10</span>
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-outline text-[18px]">tag</span>
+                <input class="w-full h-11 pl-9 pr-3 rounded-xl bg-surface-container-lowest text-on-surface font-code-sm text-code-sm focus:outline-none focus:bg-surface-container shadow-inner placeholder:text-outline/50 transition-colors" id="input-chat-id" maxlength="10" placeholder="-100123456" type="text"/>
+              </div>
+              <span class="font-body-sm text-[11px] text-outline">Telegram Supergroup or Channel ID with -100 prefix</span>
+            </div>
+
+            <!-- Access Level Numeric Input Block -->
+            <div class="flex flex-col gap-1">
+              <label class="font-label-sm text-label-sm text-on-surface-variant flex items-center justify-between">
+                <span>Access Level</span>
+                <span class="font-code-sm text-[10px] text-primary">Max 100</span>
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-outline text-[18px]">tune</span>
+                <input class="w-full h-11 pl-9 pr-3 rounded-xl bg-surface-container-lowest text-on-surface font-code-sm text-code-sm focus:outline-none focus:bg-surface-container shadow-inner placeholder:text-outline/50 transition-colors" id="input-access-level" inputmode="numeric" max="100" min="1" placeholder="10 (Default)" type="text"/>
+              </div>
+              <span class="font-body-sm text-[11px] text-outline">Numeric permission level (1 - 100)</span>
+            </div>
+
+            <!-- Preset Chips -->
+            <div class="flex flex-col gap-1.5">
+              <span class="font-label-sm text-[11px] text-outline">Quick Presets</span>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button class="preset-chip py-1.5 rounded-lg bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm hover:bg-surface-bright active:scale-95 transition-all text-center" data-preset="10" type="button">10 <span class="text-[9px] block text-outline">Member</span></button>
+                <button class="preset-chip py-1.5 rounded-lg bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm hover:bg-surface-bright active:scale-95 transition-all text-center" data-preset="20" type="button">20 <span class="text-[9px] block text-tertiary">Trusted</span></button>
+                <button class="preset-chip py-1.5 rounded-lg bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm hover:bg-surface-bright active:scale-95 transition-all text-center" data-preset="50" type="button">50 <span class="text-[9px] block text-secondary">Mod</span></button>
+                <button class="preset-chip py-1.5 rounded-lg bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm hover:bg-surface-bright active:scale-95 transition-all text-center" data-preset="100" type="button">100 <span class="text-[9px] block text-primary">Admin</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-col gap-2 mt-space-xs">
+            <button class="w-full h-11 rounded-xl bg-primary-container text-on-primary font-label-lg text-label-lg font-semibold flex items-center justify-center gap-2 active:scale-98 transition-transform shadow-md hover:bg-tertiary-container" id="modal-btn-save" type="button">
+              <span class="material-symbols-outlined text-[18px]">save</span>
+              <span>Save Policy</span>
+            </button>
+            <button class="w-full h-11 rounded-xl bg-error-container/20 border border-error/30 text-error font-label-lg text-label-lg font-medium flex items-center justify-center gap-1.5 hover:bg-error-container/30 active:scale-98 transition-all" id="modal-btn-delete" type="button">
+              <span class="material-symbols-outlined text-[18px]">delete</span>
+              <span>Delete</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    (function initAclDashboard() {
+      const modal = document.getElementById('acl-modal');
+      const modalCard = document.getElementById('modal-card');
+      const modalTitle = document.getElementById('modal-title');
+      const inputChatId = document.getElementById('input-chat-id');
+      const inputLevel = document.getElementById('input-access-level');
+      const btnOpenModal = document.getElementById('btn-add-acl');
+      const btnCloseModal = document.getElementById('modal-btn-close');
+      const btnDeleteModal = document.getElementById('modal-btn-delete');
+      const btnSaveModal = document.getElementById('modal-btn-save');
+      const presetChips = document.querySelectorAll('.preset-chip');
+      const tableBody = document.getElementById('acl-table-body');
+      const statTotalChats = document.getElementById('stat-total-chats');
+      const listCountBadge = document.getElementById('list-count-badge');
+      const toast = document.getElementById('toast-notify');
+      const toastMsg = document.getElementById('toast-message');
+
+      let toastTimer = null;
+      let editingRow = null;
+
+      function triggerHaptic() {
+        if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback) {
+          window.Telegram.WebApp.HapticFeedback.impactOccurred('light');
+        }
+      }
+
+      function showToast(message) {
+        if (!toast) return;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastMsg.textContent = message;
+        toast.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+
+        toastTimer = setTimeout(() => {
+          toast.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
+          toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      }
+
+      // Page Load par check action run karein
+      function verifyAndLoadApp() {
+        if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.Serverless) {
+          window.Telegram.WebApp.Serverless.call('acl_h', { action: 'check' }, (err, data) => {
+            if (err) {
+              showToast('Auth error: ' + err.message);
+              return;
+            }
+            if (!data || !data.allowed) {
+              document.getElementById('app-main-container').innerHTML = `
+                <div class="flex flex-col items-center justify-center min-h-[80vh] text-center gap-4">
+                  <span class="material-symbols-outlined text-error text-[48px]">block</span>
+                  <h2 class="font-headline-lg text-error text-xl font-bold">Access Denied</h2>
+                  <p class="font-body-md text-outline">You need at least Level 40 access to view this configuration panel.</p>
+                </div>
+              `;
+            }
+          });
+        }
+      }
+      verifyAndLoadApp();
+
+      inputChatId.addEventListener('input', (e) => {
+        let val = e.target.value;
+        const isNegative = val.startsWith('-');
+        const digitsOnly = val.replace(/\D/g, '');
+        let sanitized = (isNegative ? '-' : '') + digitsOnly;
+        sanitized = sanitized.slice(0, 10);
+        if (e.target.value !== sanitized) e.target.value = sanitized;
+      });
+
+      inputLevel.addEventListener('input', (e) => {
+        let digits = e.target.value.replace(/\D/g, '');
+        if (digits !== '') {
+          const num = parseInt(digits, 10);
+          if (num > 100) digits = '100';
+        }
+        if (e.target.value !== digits) e.target.value = digits;
+      });
+
+      function openModal(isEdit = false, chatIdVal = '', levelVal = '') {
+        triggerHaptic();
+        modalTitle.textContent = isEdit ? 'Edit Chat ACL' : 'Add Chat ACL';
+        inputChatId.value = chatIdVal;
+        inputLevel.value = levelVal;
+        
+        if (isEdit) btnDeleteModal.classList.remove('hidden');
+        else btnDeleteModal.classList.add('hidden');
+
+        modal.classList.remove('opacity-0', 'pointer-events-none');
+        modal.classList.add('opacity-100');
+        modalCard.classList.remove('scale-95');
+        modalCard.classList.add('scale-100');
+        setTimeout(() => {
+          if (!chatIdVal) inputChatId.focus();
+          else inputLevel.focus();
+        }, 100);
+      }
+
+      function closeModal() {
+        triggerHaptic();
+        modal.classList.add('opacity-0', 'pointer-events-none');
+        modal.classList.remove('opacity-100');
+        modalCard.classList.add('scale-95');
+        modalCard.classList.remove('scale-100');
+        editingRow = null;
+      }
+
+      function getLevelMeta(lvl) {
+        const num = parseInt(lvl, 10);
+        if (num >= 100) return { title: 'Super Admin', badgeBg: 'bg-primary/15', badgeText: 'text-primary', dot: 'bg-primary', icon: 'shield', iconColor: 'text-primary' };
+        if (num >= 50) return { title: 'Moderator', badgeBg: 'bg-secondary/15', badgeText: 'text-secondary', dot: 'bg-secondary', icon: 'gavel', iconColor: 'text-secondary' };
+        if (num >= 20) return { title: 'VIP / Whitelist', badgeBg: 'bg-tertiary/15', badgeText: 'text-tertiary', dot: 'bg-tertiary', icon: 'verified', iconColor: 'text-tertiary' };
+        if (num <= 5) return { title: 'Restricted Read', badgeBg: 'bg-error-container/30', badgeText: 'text-error', dot: 'bg-error', icon: 'visibility', iconColor: 'text-error' };
+        return { title: 'Default Member', badgeBg: 'bg-surface-variant', badgeText: 'text-on-surface-variant', dot: 'bg-outline', icon: 'group', iconColor: 'text-outline' };
+      }
+
+      function updateCounters() {
+        const rows = tableBody.querySelectorAll('.acl-row');
+        const count = rows.length;
+        if (statTotalChats) statTotalChats.textContent = count + ' Chats';
+        if (listCountBadge) listCountBadge.textContent = count + ' POLICIES';
+      }
+
+      function attachRowEvents(row) {
+        row.addEventListener('click', () => {
+          editingRow = row;
+          const cId = row.getAttribute('data-chat-id') || '';
+          const cLvl = row.getAttribute('data-level') || '10';
+          openModal(true, cId, cLvl);
+        });
+      }
+
+      btnOpenModal.addEventListener('click', () => {
+        editingRow = null;
+        openModal(false, '', '');
+      });
+
+      btnCloseModal.addEventListener('click', closeModal);
+
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+
+      presetChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          triggerHaptic();
+          inputLevel.value = chip.getAttribute('data-preset');
+        });
+      });
+
+      btnDeleteModal.addEventListener('click', () => {
+        triggerHaptic();
+        if (editingRow) {
+          const deletedId = editingRow.getAttribute('data-chat-id') || 'Entry';
+          editingRow.remove();
+          updateCounters();
+          showToast(`Deleted policy for ${deletedId}`);
+        }
+        closeModal();
+      });
+
+      // Backend Save Integration
+      btnSaveModal.addEventListener('click', () => {
+        triggerHaptic();
+        let chatId = inputChatId.value.trim();
+        let levelVal = inputLevel.value.trim();
+
+        if (!chatId) {
+          showToast('Please enter a valid Chat ID');
+          return;
+        }
+
+        let numLevel = parseInt(levelVal.replace(/\D/g, ''), 10);
+        if (isNaN(numLevel) || numLevel < 1) numLevel = 10;
+        else if (numLevel > 100) numLevel = 100;
+        levelVal = String(numLevel);
+
+        // Telegram Serverless call for saving policy
+        if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.Serverless) {
+          window.Telegram.WebApp.Serverless.call('acl_h', {
+            action: 'save',
+            targetId: chatId,
+            level: numLevel
+          }, (err, res) => {
+            if (err) {
+              showToast(err.message || 'Failed to save policy');
+              return;
+            }
+
+            // Backend success hone par DOM / UI update karein
+            const meta = getLevelMeta(levelVal);
+            if (editingRow) {
+              editingRow.setAttribute('data-chat-id', res.targetId);
+              editingRow.setAttribute('data-level', res.level);
+              editingRow.innerHTML = `
+                <div class="flex-1 min-w-0 pr-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[16px] ${meta.iconColor} flex-shrink-0">${meta.icon}</span>
+                    <span class="font-code-sm text-code-sm text-on-surface font-semibold truncate">${res.targetId}</span>
+                  </div>
+                  <span class="font-body-sm text-[11px] text-outline truncate block">Calibrated Cluster</span>
+                </div>
+                <div class="w-28 flex flex-col justify-center">
+                  <span class="inline-flex items-center gap-1 px-space-xs py-0.5 rounded-full ${meta.badgeBg} ${meta.badgeText} font-label-sm text-label-sm w-max">
+                    <span class="w-1.5 h-1.5 rounded-full ${meta.dot}"></span>
+                    Lvl ${res.level}
+                  </span>
+                  <span class="font-body-sm text-[10px] text-outline truncate">${meta.title}</span>
+                </div>
+                <div class="w-12 flex justify-end">
+                  <button aria-label="Edit policy" class="btn-edit-row w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-outline hover:text-on-surface active:scale-95 transition-transform">
+                    <span class="material-symbols-outlined text-[16px]">edit</span>
+                  </button>
+                </div>
+              `;
+              showToast(`ACL rule updated: ${res.targetId}`);
+            } else {
+              const newRow = document.createElement('div');
+              newRow.className = 'acl-row flex items-center px-space-md py-space-sm hover:bg-surface-container-high/60 active:bg-surface-container-high transition-colors cursor-pointer';
+              newRow.setAttribute('data-chat-id', res.targetId);
+              newRow.setAttribute('data-level', res.level);
+              newRow.innerHTML = `
+                <div class="flex-1 min-w-0 pr-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[16px] ${meta.iconColor} flex-shrink-0">${meta.icon}</span>
+                    <span class="font-code-sm text-code-sm text-on-surface font-semibold truncate">${res.targetId}</span>
+                  </div>
+                  <span class="font-body-sm text-[11px] text-outline truncate block">Custom Supergroup</span>
+                </div>
+                <div class="w-28 flex flex-col justify-center">
+                  <span class="inline-flex items-center gap-1 px-space-xs py-0.5 rounded-full ${meta.badgeBg} ${meta.badgeText} font-label-sm text-label-sm w-max">
+                    <span class="w-1.5 h-1.5 rounded-full ${meta.dot}"></span>
+                    Lvl ${res.level}
+                  </span>
+                  <span class="font-body-sm text-[10px] text-outline truncate">${meta.title}</span>
+                </div>
+                <div class="w-12 flex justify-end">
+                  <button aria-label="Edit policy" class="btn-edit-row w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-outline hover:text-on-surface active:scale-95 transition-transform">
+                    <span class="material-symbols-outlined text-[16px]">edit</span>
+                  </button>
+                </div>
+              `;
+              tableBody.prepend(newRow);
+              attachRowEvents(newRow);
+              showToast(`New ACL rule deployed: ${res.targetId}`);
+            }
+
+            updateCounters();
+            closeModal();
+          });
+        } else {
+          // Fallback agar Telegram WebApp environment na ho (testing ke liye)
+          showToast('Telegram WebApp SDK not found');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

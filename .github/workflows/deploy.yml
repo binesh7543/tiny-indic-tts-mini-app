@@ -1,0 +1,303 @@
+# ==========================================================
+# Telegram Serverless Deploy (LTM bot)
+# Chalane ke liye: commit message me [deploy] likho, ya Actions se manual run.
+#
+# OPTIONAL Telegram messages: GitHub Secrets me do cheezein hon to
+# "deploy shuru" aur "deploy khatam" ka message aayega, warna chup-chaap skip.
+#   TELEGRAM_BOT_TOKEN  (bot ka token, BotFather se)
+#   TELEGRAM_CHAT_ID    (tumhari numeric ID)
+# CLI wala TGCLOUD_TOKEN alag hai aur zaroori hai.
+#
+# CLI ka version fix hai (env CLI neeche). Badalna ho to sirf wahi ek line.
+# Version label: v0.<run number>, jaise run #75 = v0.75
+# ==========================================================
+name: Telegram Serverless Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-serverless-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.head_commit.message, '[deploy]')
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      CLI: "@tgcloud/cli@0.2.0"
+
+    steps:
+      - name: Get GitHub files
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Version, start time aur (optional) Telegram "deploy shuru" message
+      - name: Start (version, time, Telegram message)
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          VERSION="v0.$(printf '%02d' "${GITHUB_RUN_NUMBER}")"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
+          echo "Version: ${VERSION}"
+
+          if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || -z "${TELEGRAM_CHAT_ID:-}" ]]; then
+            echo "Telegram secrets nahi hain, message skip."
+            exit 0
+          fi
+
+          msg="🚀 Deploy shuru hua"$'\n'"Version: ${VERSION}"$'\n'"Commit: ${GITHUB_SHA::7}"
+          curl -sS --max-time 15 -X POST \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${msg}" > /dev/null \
+            || echo "Telegram message nahi gaya (deploy par asar nahi)."
+
+      # Mini App: har run me tgcloud.jsonc khud banta hai
+      - name: Configure Mini App (create tgcloud.jsonc)
+        shell: bash
+        run: |
+          cat > tgcloud.jsonc <<'EOF'
+          {
+            "static": {
+              "source": "public"
+            }
+          }
+          EOF
+          echo "tgcloud.jsonc bana:"
+          cat tgcloud.jsonc
+
+      - name: Check Mini App file (public/index.html)
+        id: miniapp
+        shell: bash
+        run: |
+          if [[ ! -f public/index.html ]]; then
+            echo "::error::public/index.html nahi mili. Mini App ki file repo ke root ke public/ folder me honi chahiye."
+            exit 1
+          fi
+          echo "public/index.html mili."
+
+      - name: Check CLI authentication
+        id: auth
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${TGCLOUD_TOKEN:-}" ]]; then
+            echo "::error::Missing TGCLOUD_TOKEN repository secret."
+            exit 1
+          fi
+          echo "TGCLOUD_TOKEN is configured."
+
+      - name: Fetch deployed state
+        id: fetch
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes "${CLI}" fetch
+
+      - name: Check deployment status
+        id: status
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes "${CLI}" status
+
+      # Sabhi tgcloud JS files ka syntax check (lib aur schema samet).
+      # Ye sirf WARNING hai, deploy nahi rokta.
+      - name: Syntax check (all tgcloud js files, warning only)
+        id: syntax
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s globstar nullglob
+          bad=0
+          for f in tgcloud/**/*.js; do
+            if ! out="$(node --check "$f" 2>&1)"; then
+              bad=1
+              echo "${out}"
+              echo "::warning file=${f}::node --check ne syntax problem bataya"
+            fi
+          done
+          if [[ ${bad} -ne 0 ]]; then
+            exit 1
+          fi
+          echo "Syntax check passed."
+
+      # Handlers aur endpoints pe `run`: koi bhi error aaya to deploy ruk jayega
+      - name: Error diagnostics (run handlers and endpoints)
+        id: diag
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          set +e
+          shopt -s nullglob
+          failed=0
+          : > "${RUNNER_TEMP}/diag_errors.txt"
+
+          for f in tgcloud/handlers/*.js tgcloud/endpoints/*.js; do
+            module="${f#tgcloud/}"
+            module="${module%.js}"
+
+            echo "::group::run ${module}"
+            out="$(npx --yes "${CLI}" run "${module}" 2>&1)"
+            code=$?
+            echo "${out}"
+            echo "::endgroup::"
+
+            if [[ ${code} -ne 0 || "${out}" == *"✗"* ]]; then
+              failed=1
+              errline="$(echo "${out}" | grep '✗' | head -n 1)"
+              loc="$(echo "${out}" | grep -oE '\[[A-Za-z0-9_/]+:[0-9]+:[0-9]+\]' | head -n 1 | tr -d '[]')"
+              echo "${errline}" >> "${RUNNER_TEMP}/diag_errors.txt"
+
+              if [[ -n "${loc}" ]]; then
+                IFS=: read -r lmod lline lcol <<< "${loc}"
+                echo "::error file=tgcloud/${lmod}.js,line=${lline},col=${lcol}::${errline}"
+              else
+                echo "::error file=${f}::run failed for ${module}: ${errline}"
+              fi
+            fi
+          done
+
+          if [[ ${failed} -ne 0 ]]; then
+            echo "::error::Error diagnostics failed. Deploy stopped before push."
+            exit 1
+          fi
+          echo "Error diagnostics passed. No errors found."
+
+      - name: Deploy complete project
+        id: push
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::group::Telegram Serverless deployment"
+          npx --yes "${CLI}" push
+          echo "::endgroup::"
+
+      # Summary page par table (hamesha chalta hai, fail hone par bhi)
+      - name: Summary table
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          S_MINIAPP: ${{ steps.miniapp.outcome }}
+          S_AUTH: ${{ steps.auth.outcome }}
+          S_FETCH: ${{ steps.fetch.outcome }}
+          S_STATUS: ${{ steps.status.outcome }}
+          S_SYNTAX: ${{ steps.syntax.outcome }}
+          S_DIAG: ${{ steps.diag.outcome }}
+          S_PUSH: ${{ steps.push.outcome }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          END=$(date +%s)
+          DUR=$(( END - ${START_EPOCH:-$END} ))
+
+          label() {
+            case "$1" in
+              success) echo "✅ Pass" ;;
+              failure) echo "❌ Fail" ;;
+              skipped) echo "⏭️ Skip" ;;
+              cancelled) echo "🚫 Cancelled" ;;
+              *) echo "$1" ;;
+            esac
+          }
+          syntax_label() {
+            case "$1" in
+              failure) echo "⚠️ Warning" ;;
+              *) label "$1" ;;
+            esac
+          }
+
+          {
+            echo "## Telegram Serverless Deployment ${VERSION:-}"
+            echo ""
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| Mini App file | $(label "${S_MINIAPP}") |"
+            echo "| CLI authentication | $(label "${S_AUTH}") |"
+            echo "| Fetch deployed state | $(label "${S_FETCH}") |"
+            echo "| Status | $(label "${S_STATUS}") |"
+            echo "| Syntax check | $(syntax_label "${S_SYNTAX}") |"
+            echo "| Error diagnostics | $(label "${S_DIAG}") |"
+            echo "| Deploy (push) | $(label "${S_PUSH}") |"
+            echo ""
+            echo "- Result: **${JOB_STATUS}**"
+            echo "- Version: \`${VERSION:-na}\`"
+            echo "- Time: ${DUR}s"
+            echo "- CLI: \`${CLI}\`"
+            echo "- Branch: \`${GITHUB_REF_NAME}\`"
+            echo "- Commit: \`${GITHUB_SHA::7}\`"
+            echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            if [[ -s "${RUNNER_TEMP}/diag_errors.txt" ]]; then
+              echo ""
+              echo "### Error details"
+              echo '```'
+              cat "${RUNNER_TEMP}/diag_errors.txt"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # (Optional) Telegram "deploy khatam" message, time ke saath
+      - name: Telegram finish message
+        if: always()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB_STATUS: ${{ job.status }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || -z "${TELEGRAM_CHAT_ID:-}" ]]; then
+            echo "Telegram secrets nahi hain, message skip."
+            exit 0
+          fi
+
+          END=$(date +%s)
+          DUR=$(( END - ${START_EPOCH:-$END} ))
+
+          if [[ "${JOB_STATUS}" == "success" ]]; then
+            head="✅ Deploy complete hua"
+          else
+            head="❌ Deploy fail hua"
+          fi
+
+          msg="${head}"$'\n'"Version: ${VERSION:-na}"$'\n'"Time: ${DUR}s"$'\n'"Commit: ${GITHUB_SHA::7}"$'\n'"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          curl -sS --max-time 15 -X POST \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${msg}" > /dev/null \
+            || echo "Telegram message nahi gaya."
+            
